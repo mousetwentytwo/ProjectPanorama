@@ -74,3 +74,9 @@ Commit and push both branches. Open a PR into each default branch (ProjectPanora
   - no console errors
 - Packet Defender regression: play screenshot is the same as before.
 - `WH.games._finish` hook still works. `bash -n` on the deploy scripts, `nginx -t` if nginx is available. Hub `check-data.mjs` passes.
+
+## Follow-up: vertical screens (2026-12-16)
+Step 4 only swapped H for min(W,H), so portrait play was tiny (core 27 px, 9 px pills on a phone) and words came from far off-screen.
+- `defLayout()` in games.js: portrait multiplies core/shield/pill size by min(1.5, H/W*0.85), pill text >= 12 px. Landscape values unchanged.
+- Spawn on the screen edge in the chosen direction (+margin); speed = distance * old rate / 1.12 keeps the old travel time.
+- Verified with Playwright at 1920x1080 (unchanged), 1080x1920, 390x844.

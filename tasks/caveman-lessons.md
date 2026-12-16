@@ -5,3 +5,4 @@
 - Chrome blocks ES modules over file://. Kiosk pages meant to open by double-click use classic `<script>` tags.
 - Orion 4.1 (browser WebSocket) is Windows-only. On Mac the only driver with the ws://127.0.0.1:6437 server is Leap V2 2.3.1, Intel only; Apple Silicon (Hyperion) has no browser support. Web builds always need a mouse/touch fallback.
 - Deleting with `sed '/a/,/b/d'` matches the first `a` anywhere (comments too) and can remove a whole header. Restore from source and use an anchored regex.
+- Portrait: sizing by `S = min(W,H)` alone shrinks everything on phones (S = W is ~390 px) and `hypot(W,H)` spawn radii push objects far off the short axis. Scale up by aspect in portrait, clamp text to >= 12 px, and spawn at the screen edge per direction with speed derived from distance.
