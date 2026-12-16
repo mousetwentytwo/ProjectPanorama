@@ -142,23 +142,32 @@
   // ---------------------------------------------------------------- Defender (Packet Defender, SAVE UX)
   // Shared "shield the core" game: bad items fly at the core, the palm blocks them, good items should get through.
   // Sizes use S = min(W, H) so the core and shield fit a portrait screen too (S = H on a landscape screen).
+  // Defender geometry. Landscape keeps the original sizes (S = H); portrait grows the core,
+  // shield and pills (up to x1.5) since S = W is small there, and pill text never drops below 12 px.
+  function defLayout() {
+    var S = Math.min(W, H), k = H > W ? Math.min(1.5, H / W * 0.85) : 1;
+    return { S: S, cx: W / 2, cy: H * (H > W ? 0.54 : 0.56), sr: S * 0.07 * k, shield: S * 0.1 * k, font: Math.max(12, S * 0.024 * k) };
+  }
   function makeDefender(o) {
     return {
       key: o.key, name: o.name, rule: o.rule,
       start: function () { this.packets = []; this.next = 0.6; this.hp = 5; this.hurt = 0; },
       update: function (dt, progress) {
-        var self = this, S = Math.min(W, H), cx = W / 2, cy = H * 0.56, sr = S * 0.07 * (o.coreScale || 1);
+        var self = this, L = defLayout(), S = L.S, cx = L.cx, cy = L.cy, sr = L.sr * (o.coreScale || 1);
         this.next -= dt; this.hurt = Math.max(0, this.hurt - dt * 2);
         if (this.next <= 0) {
-          var a = rand(0, 6.28), R = Math.hypot(W, H) * 0.55, bad = Math.random() < 0.5;
-          this.packets.push({ x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R, bad: bad, word: pick(bad ? o.bad : o.good), sp: S * rand(0.16, 0.24) * (1 + progress) });
+          // Spawn just outside the nearest screen edge in a random direction; speed keeps the
+          // landscape travel time (~1.12 S / speed) so portrait screens play at the same pace.
+          var a = rand(0, 6.28), ca = Math.cos(a), sa = Math.sin(a), m = S * 0.12, bad = Math.random() < 0.5;
+          var R = Math.min(Math.abs(ca) > 1e-3 ? (W / 2 + m) / Math.abs(ca) : 1e9, Math.abs(sa) > 1e-3 ? (Math.max(cy, H - cy) + m) / Math.abs(sa) : 1e9);
+          this.packets.push({ x: cx + ca * R, y: cy + sa * R, bad: bad, word: pick(bad ? o.bad : o.good), sp: R * rand(0.16, 0.24) * (1 + progress) / 1.12 });
           this.next = 1.1 - 0.65 * progress;
         }
         this.packets = this.packets.filter(function (p) {
           var dx = cx - p.x, dy = cy - p.y, d = Math.hypot(dx, dy);
           p.x += dx / d * p.sp * dt; p.y += dy / d * p.sp * dt;
           for (var i = 0; i < pts.length; i++) {
-            var h = pts[i], r = S * 0.1 * (1 - 0.5 * h.grab);
+            var h = pts[i], r = L.shield * (1 - 0.5 * h.grab);
             if (dist(p.x, p.y, h.palm[0], h.palm[1]) < r + S * 0.02) { add(p.bad ? 10 : -5, p.x, p.y - S * 0.04); return false; }
           }
           if (d < sr) {
@@ -171,21 +180,21 @@
         if (this.hp <= 0) finish();
       },
       draw: function (ctx) {
-        var S = Math.min(W, H), cx = W / 2, cy = H * 0.56, sr = S * 0.07 * (o.coreScale || 1);
+        var L = defLayout(), S = L.S, cx = L.cx, cy = L.cy, sr = L.sr * (o.coreScale || 1), fp = L.font;
         ctx.save();
         o.drawCore(ctx, cx, cy, sr, this.hurt, S);
         for (var k = 0; k < 5; k++) { ctx.fillStyle = k < this.hp ? '#4dff9a' : 'rgba(255,255,255,0.2)'; ctx.beginPath(); ctx.arc(cx - sr + k * sr * 0.5, cy + sr * 1.55, sr * 0.14, 0, 6.283); ctx.fill(); }
         ctx.restore();
-        label(ctx, o.label, cx, cy - sr * 1.45, S * 0.022, 800, '#bfe8ff');
+        label(ctx, o.label, cx, cy - sr * 1.45, Math.max(11, S * 0.022), 800, '#bfe8ff');
         this.packets.forEach(function (p) {
-          ctx.font = U.font(S * 0.024, 800);
-          var tw = ctx.measureText(p.word).width + S * 0.02;
+          ctx.font = U.font(fp, 800);
+          var tw = ctx.measureText(p.word).width + fp * 0.8, ph = fp * 1.85;
           ctx.fillStyle = p.bad ? 'rgba(255,70,100,0.9)' : 'rgba(60,220,140,0.9)';
-          rrect(ctx, p.x - tw / 2, p.y - S * 0.022, tw, S * 0.044, S * 0.022); ctx.fill();
-          label(ctx, p.word, p.x, p.y, S * 0.024, 800, '#fff');
+          rrect(ctx, p.x - tw / 2, p.y - ph / 2, tw, ph, ph / 2); ctx.fill();
+          label(ctx, p.word, p.x, p.y, fp, 800, '#fff');
         });
         pts.forEach(function (h) {
-          var r = S * 0.1 * (1 - 0.5 * h.grab);
+          var r = L.shield * (1 - 0.5 * h.grab);
           ctx.fillStyle = 'rgba(125,249,255,0.15)'; ctx.strokeStyle = 'rgba(125,249,255,0.9)'; ctx.lineWidth = 4;
           ctx.beginPath(); ctx.arc(h.palm[0], h.palm[1], r, 0, 6.283); ctx.fill(); ctx.stroke();
         });
